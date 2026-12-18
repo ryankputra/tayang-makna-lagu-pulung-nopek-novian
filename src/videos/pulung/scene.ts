@@ -205,10 +205,12 @@ export class World {
     this.heart.scale.setScalar(0.5); this.heart.layers.set(NOINK); R.add(this.heart);
 
     // ---------- "pulung" comet (sprites, additive) ----------
-    for (let i = 0; i < 9; i++) {
-      const mat = new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(1.8, 1.25, 0.7), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
+    // Positioned in screen space (unprojected at a fixed depth behind the worker, in front of the facade),
+    // so it always sweeps across the visible dark sky band of the low-angle shot from 14.8 s to 24.7 s.
+    for (let i = 0; i < 14; i++) {
+      const mat = new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(2.2, 1.7, 1.0), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
       const sp = new THREE.Sprite(mat); sp.layers.set(NOINK); sp.renderOrder = 2;
-      this.comet.push({ s: sp, mat, k: i / 8 }); R.add(sp);
+      this.comet.push({ s: sp, mat, k: i / 13 }); R.add(sp);
     }
 
     // ---------- character + contact ----------
@@ -299,14 +301,35 @@ export class World {
       n.s.visible = n.mat.opacity > 0.02;
     });
 
-    // ---------- pulung comet: arcs down from the upper left on "keberuntungan besar" ----------
-    const cOn = smooth((t - 18.6) / 1.6) * (1 - smooth((t - 27.2) / 2.4));
+    // ---------- pulung comet: arcs down across the night sky on "keberuntungan besar / jackpot kehidupan" ----------
+    // p runs 0 -> 1 from 18.8 s to 24.7 s; the head is at p, the tail trails 0.4 behind it.
+    const pC = (t - 18.8) / 5.9;
+    const cEnv = smooth((t - 18.9) / 0.5) * (1 - smooth((t - 23.9) / 0.8));
+    const fwdC = focus.clone().sub(cam.position).normalize();
+    const rightC = fwdC.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+    const upC = rightC.clone().cross(fwdC).normalize();
+    const tanHC = Math.tan(((cam.fov * Math.PI) / 180) / 2);
+    const DC = 7.6, aspectC = 1080 / 1920;
+    const headCol = new THREE.Color(2.8, 2.2, 1.3), tailCol = new THREE.Color(2.0, 1.2, 0.5);
     this.comet.forEach((p, i) => {
-      const u = (t - 18.4) * 0.11 - p.k * 0.055;
-      const x = lerp(-10, 2, clamp01(u)), y = lerp(20, 7, clamp01(u)) + Math.sin(u * 3) * 1.2;
-      p.s.position.set(x, y, -36);
-      p.mat.opacity = cOn * (1 - p.k * 0.85) * 0.95;
-      p.s.scale.setScalar(lerp(4.2, 0.8, p.k) * (0.85 + 0.15 * Math.sin(t * 3 + i)));
+      const pk = pC - p.k * 0.42;
+      const on = pk > 0.02 ? cEnv * Math.pow(1 - p.k * 0.92, 1.25) * 0.9 : 0;
+      const u = Math.max(0, pk);
+      const nx = lerp(-0.92, 0.62, u);
+      const ny = 0.76 - 0.34 * u * u;
+      p.s.position.copy(cam.position)
+        .addScaledVector(fwdC, DC)
+        .addScaledVector(rightC, nx * DC * tanHC * aspectC)
+        .addScaledVector(upC, ny * DC * tanHC);
+      p.mat.color.copy(tailCol).lerp(headCol, Math.min(1, Math.pow(1 - p.k, 0.8) * 1.1));
+      p.mat.opacity = on * (0.9 + 0.1 * Math.sin(t * 7 + i * 1.3));
+      // stretch the tail along the direction of travel (screen-space slope), keep the head round
+      p.mat.rotation = Math.atan2(-0.68 * u, 1.54 * aspectC);
+      p.s.scale.set(
+        lerp(0.66, 0.78, p.k) * (0.94 + 0.06 * Math.sin(t * 5 + i)),
+        lerp(0.6, 0.15, Math.pow(p.k, 0.85)) * (0.94 + 0.06 * Math.sin(t * 5 + i)),
+        1,
+      );
       p.s.visible = p.mat.opacity > 0.02;
     });
 

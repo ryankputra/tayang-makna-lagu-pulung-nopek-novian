@@ -28,8 +28,8 @@ const segs: Seg[] = [
   { a: 0, b: 199, c0: cam([0.6, 1.7, 6.5], [0.5, 1.75, -3.0], 45, 0.02), c1: cam([0.5, 1.6, 5.2], [0.4, 1.7, -2.8], 47, -0.012) },
   // 6.6 - 14.8: slide right and look down at the glowing radio
   { a: 199, b: 444, c0: cam([3.4, 1.5, 2.2], [-0.3, 0.95, -2.3], 42, 0.01), c1: cam([1.9, 1.25, 1.3], [-0.8, 0.75, -2.2], 37, -0.03) },
-  // 14.8 - 24.7: low angle, the worker looks up at the golden "pulung" streak
-  { a: 444, b: 741, c0: cam([1.4, 0.95, 3.0], [0.3, 2.0, -3.0], 44, -0.02), c1: cam([0.6, 0.8, 1.9], [0.2, 2.5, -3.4], 40, 0.025) },
+  // 14.8 - 24.7: low angle, the worker sits small at the bottom while the golden "pulung" streak sweeps the night sky overhead
+  { a: 444, b: 741, c0: cam([2.9, 0.7, 4.2], [0.3, 1.55, -2.9], 46, 0.02), c1: cam([1.9, 0.66, 3.0], [0.2, 2.15, -2.9], 42, -0.015) },
   // 24.7 - 31.5: he is on his feet, dawn breaking behind the lamp
   { a: 741, b: 945, c0: cam([1.5, 1.5, 2.8], [0, 1.35, -2.2], 38, 0.01), c1: cam([0.95, 1.5, 1.7], [0, 1.38, -2.2], 34, -0.015) },
   // 31.5 - 34.7: close, hand on heart
