@@ -1,0 +1,6 @@
+{
+  "engine": "remotion",
+  "render": ["node", "scripts/github-render.mjs", "{output}"],
+  "install": ["npm", "install"],
+  "readme": "STYLE.md"
+}

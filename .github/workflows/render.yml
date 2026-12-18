@@ -1,0 +1,102 @@
+﻿# Copy to .github/workflows/render.yml, then replace BridgeShort, 1430,
+# audio/voice.mp3 and makna-lagu-pulung.mp4. Runs on GitHub, never on the laptop.
+name: render
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  COMP: BridgeShort
+  TOTAL: 1430
+  BLOCK: 150
+  AUDIO: audio/voice.mp3
+  OUT: makna-lagu-pulung.mp4
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.calc.outputs.matrix }}
+      blocks: ${{ steps.calc.outputs.blocks }}
+    steps:
+      - id: calc
+        env:
+          TOTAL: ${{ env.TOTAL }}
+          BLOCK: ${{ env.BLOCK }}
+        run: |
+          python3 - <<'PY'
+          import json, math, os
+          total = int(os.environ["TOTAL"]); block = int(os.environ["BLOCK"])
+          blocks = math.ceil(total / block)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=" + json.dumps({"idx": list(range(blocks))}) + "\n")
+              f.write(f"blocks={blocks}\n")
+          print(f"{total} frames = {blocks} blocks")
+          PY
+
+  chunk:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: render chunk
+        env:
+          IDX: ${{ matrix.idx }}
+        run: |
+          S=$((IDX * BLOCK))
+          E=$((S + BLOCK - 1))
+          if [ "$E" -ge "$TOTAL" ]; then E=$((TOTAL - 1)); fi
+          for try in 1 2 3; do
+            npx remotion render src/index.ts "$COMP" "out/chunk-$IDX.mp4" \
+              --gl=swangle --muted --frames="$S-$E" --concurrency=2 --timeout=900000 && exit 0
+            rm -f "out/chunk-$IDX.mp4"
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.idx }}
+          path: out/chunk-${{ matrix.idx }}.mp4
+          retention-days: 2
+
+  join:
+    needs: [plan, chunk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          merge-multiple: true
+          path: out
+      - name: concat and mux audio
+        env:
+          BLOCKS: ${{ needs.plan.outputs.blocks }}
+        run: |
+          for i in $(seq 0 $((BLOCKS - 1))); do echo "file 'out/chunk-$i.mp4'"; done > out/list.txt
+          ffmpeg -y -f concat -safe 0 -i out/list.txt -c:v libx264 -crf 16 -pix_fmt yuv420p -r 30 out/video.mp4
+          mkdir -p renders
+          if [ -f "$AUDIO" ]; then
+            ffmpeg -y -i out/video.mp4 -i "$AUDIO" -c:v copy -c:a aac -b:a 192k -shortest "renders/$OUT"
+          else
+            cp out/video.mp4 "renders/$OUT"
+          fi
+          ls -lh "renders/$OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final
+          path: renders/*.mp4
+          retention-days: 7
